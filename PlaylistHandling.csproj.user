@@ -3,4 +3,9 @@
   <PropertyGroup>
     <ReferencePath>C:\Program Files\Beehive Systems Ltd\WASP3D\Common\Shared Resources\</ReferencePath>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Update="frmPlaylist.cs">
+      <SubType>Form</SubType>
+    </Compile>
+  </ItemGroup>
 </Project>

@@ -4,7 +4,35 @@ Wasp3D Playlist Handling Sample App demonstrates how users can create the playli
 
 **Note:**
 -	Before running the application, please ensure that Wasp3D Common Setup is installed.
--	We added 'WaspMosDataEntry.dll' to the 'bin' folder of the application to eliminate the dependency on the 'DataBuzz' setup.
+-	This sample works with Wasp3D Setup version 7.0 and above.
+-	The application targets .NET 10.
+-	All WASP3D assemblies are referenced from the Shared Resources folder of the Common Setup.
+-	Assembly Resolver (AssemblyResolver.cs) is required to run the application, as the reference dlls are not copied to the build folder.
+
+**Assembly Resolver**
+
+-	If you create your own exe using this sample, add AssemblyResolver.cs to your project and call it in Program.cs before any WASP3D dll is used. Without it the application will not find the reference dlls.
+-	Keep the form start in a separate method, so that no WASP3D dll is loaded before the resolver paths are added.
+
+```
+using BeeSys.Wasp3D.Utility;            //CAssemblyResolver
+using System.Runtime.CompilerServices;  //MethodImpl
+
+[STAThread]
+static void Main()
+{
+    //Adds Shared Resources and ThirdParty folders of Common Setup
+    CAssemblyResolver.AddDefaultPath();
+    Run();
+}
+
+[MethodImpl(MethodImplOptions.NoInlining)]
+private static void Run()
+{
+    Application.Run(new frmPlaylist());
+}
+```
+
 Connect and Initialize helper
 -	In this we check that kernel controller is connected or not than we get service helper
 for further use.
@@ -13,18 +41,17 @@ for further use.
 KCHelper kCHelper = new KCHelper(remoteurl);
 if(kCHelper.KCConnected)
 {
-    var objHelper = kCHelper.GetService(Services.TemplateManager);
-    CTemplateManagerHelper   TemplateManagerHelper = objHelper as CTemplateManagerHelper;
+    var programHelper = kCHelper.GetService(Services.ProgramManager) as CProgramHelper;
+    var playlistHelper = kCHelper.GetService(Services.PlaylistInstance) as CPlaylistInstanceHelper;
 }
 ```
 
 **Load Template Pool**
 
 ```
-CMosDataEntry  _ _dataEntryControl = new CMosDataEntry();
- _dataEntryControl.IsNLE = false;
+DataEntryControl _dataEntryControl = new DataEntryControl();
 _dataEntryControl.InitialiseObject("", "", "");
-_dataEntryControl.OnDataInstancePostUpdate += _dataEntryControl _OnDataInstancePost;
+_dataEntryControl.OnDataInstancePostUpdate += OnDataInstancePost;
 _dataEntryControl.Dock = DockStyle.Fill;
 ```
 
@@ -111,22 +138,3 @@ _PlaylistHelper.RemoveItem(_PlaylistID, nodeids, "Wasp","Wasp");
  _receiver.Initialize(mqdata);
  _receiver.Start();
 ```
-
-**Initialize MSMQ**
-
-```
-string smodulename = "playlisthandler";
-queuename = "waspUpdates." + smodulename;
-queuelabelname = "waspUpdates." + smodulename + ".lbl";
-MessageReciever _objMessageReciever = new MessageReciever();
-//Arg1 = Ip address in which MSMQ hosted
-//Arg2= Port in which MSMQ hosted
-//Arg3= Name of the Queue
-//Arg4= label of queue
-_objMessageReciever.Initalize(multicastip, multicastport, queuename, queuelabelname);
-_objMessageReciever.OnMsgReceived += new MessageReciever.MessageReceiveEventHandler(m_objMessageReciever_OnMsgReceived);
-```
-
-
-
-

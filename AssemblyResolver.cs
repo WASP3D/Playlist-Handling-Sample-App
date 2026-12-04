@@ -9,16 +9,33 @@ using System.Globalization;
 
 namespace BeeSys.Wasp3D.Utility
 {
+    /// <summary>
+    /// Loads assemblies that are not in the application folder from the registered probing paths.
+    /// </summary>
     public static class CAssemblyResolver
     {
         static List<String> _addInLoadPaths;
 
+        /// <summary>
+        /// Subscribes to the assembly resolve event.
+        /// </summary>
         static CAssemblyResolver()
         {
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
             _addInLoadPaths = new List<string>();
         }
+
+        /// <summary>
+        /// When true, an assembly already loaded with the same full name is returned if no probing path contains it.
+        /// </summary>
         public static bool ResolveFormDlls { get; set; }
+
+        /// <summary>
+        /// Resolves an assembly from the probing paths, in the order they were added.
+        /// </summary>
+        /// <param name="sender">Event source.</param>
+        /// <param name="args">Details of the assembly to resolve.</param>
+        /// <returns>The loaded assembly, or null if it is not found.</returns>
         static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)
         {
             try
@@ -62,6 +79,9 @@ namespace BeeSys.Wasp3D.Utility
         }
 
 
+        /// <summary>
+        /// Adds the Shared Resources and ThirdParty folders of the WASP3D Common setup, located through the WaspCommon machine environment variable.
+        /// </summary>
         public static void AddDefaultPath()
         {
             string sCommonPath = Environment.GetEnvironmentVariable("WaspCommon", EnvironmentVariableTarget.Machine);
@@ -111,9 +131,23 @@ namespace BeeSys.Wasp3D.Utility
                                                     )
                                     );
 
-
+            //RESOLVE THIRD PARTY (DEVEXPRESS, WCF, COREWCF ETC.)
+            //PLATFORM SPECIFIC IMPLEMENTATIONS MUST BE PROBED BEFORE THE COMMON FOLDER
+            var thirdPartyPath = Path.Combine(sCommonPath ?? string.Empty, "ThirdParty");
+            if (Environment.Is64BitProcess)
+            {
+                CAssemblyResolver.AddPath(Path.Combine(thirdPartyPath, "runtimes", "win-x64", "lib", "net5.0"));
+                CAssemblyResolver.AddPath(Path.Combine(thirdPartyPath, "runtimes", "win-x64", "lib", "netstandard1.6"));
+            }
+            CAssemblyResolver.AddPath(Path.Combine(thirdPartyPath, "runtimes", "win", "lib", "net10.0"));
+            CAssemblyResolver.AddPath(Path.Combine(thirdPartyPath, "runtimes", "win", "lib", "net8.0"));
+            CAssemblyResolver.AddPath(thirdPartyPath);
         }
 
+        /// <summary>
+        /// Adds a folder to the probing paths.
+        /// </summary>
+        /// <param name="basePath">Folder path.</param>
         public static void AddPath(string basePath)
         {
             try
@@ -132,6 +166,10 @@ namespace BeeSys.Wasp3D.Utility
             }
         }
 
+        /// <summary>
+        /// Removes a folder from the probing paths.
+        /// </summary>
+        /// <param name="basePath">Folder path.</param>
         public static void RemovePath(string basePath)
         {
             try

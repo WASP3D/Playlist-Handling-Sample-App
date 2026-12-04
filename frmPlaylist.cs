@@ -15,13 +15,12 @@ namespace BeeSys.Wasp3d.Utilities
 {
     /*
       -	Before running the application, please ensure that Common is installed.
-      -	We added 'WaspMosDataEntry.dll' to the 'bin' folder of the application to eliminate the dependency on the 'DataBuzz' setup.
-
-
+      -	All WASP3D assemblies are loaded from the 'Shared Resources' folder of the Common setup.
      */
 
-
-
+    /// <summary>
+    /// Main form: creates a playlist, adds groups and instances to it, removes them, and keeps the tree in step with KC update messages.
+    /// </summary>
     public partial class frmPlaylist : Form
     {
         DateTime _dtDwnTime = DateTime.Now;
@@ -44,6 +43,9 @@ namespace BeeSys.Wasp3d.Utilities
         private IMQReceiver _receiver = null;
         private string _sKCMachineName = null;
 
+        /// <summary>
+        /// Reads the KC URL from the configuration, loads the data entry control and subscribes to KC updates.
+        /// </summary>
         public frmPlaylist()
         {         
             InitializeComponent();
@@ -58,9 +60,9 @@ namespace BeeSys.Wasp3d.Utilities
 
 
         /// <summary>
-        /// Get KC name from url
+        /// Gets the KC machine name from the remote manager URL. It is used to filter incoming update messages.
         /// </summary>
-        /// <param name="serviceurl"></param>
+        /// <param name="serviceurl">Remote manager URL, for example net.tcp://localhost:10001/RemoteManager.</param>
         private void GetKcName(string serviceurl)
         {
             //S.No.: -06
@@ -99,11 +101,9 @@ namespace BeeSys.Wasp3d.Utilities
 
 
         /// <summary>
-        /// This method is used to initialize multicast response
+        /// Subscribes to the KC event channel. Only RabbitMQ is handled by this sample.
         /// </summary>
-        /// <param name="kcurl"></param>
-        /// <param name="multicastip"></param>
-        /// <param name="multicastport"></param>
+        /// <param name="kcurl">Remote manager URL.</param>
         private void InitKCEventChannelHandler(string kcurl)
         {
             Tuple<string, string> eventchannelinfo = null;
@@ -147,9 +147,9 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Initialize RabbitMQ
+        /// Creates and starts the RabbitMQ receiver.
         /// </summary>
-        /// <param name="mqdata"></param>
+        /// <param name="mqdata">RabbitMQ configuration data received from KC.</param>
         private void InitializeRabbitMQ(string mqdata)
         {
             _receiver = RabbitMQReceiver.GetObject();
@@ -159,10 +159,10 @@ namespace BeeSys.Wasp3d.Utilities
         }//end (InitializeRabbitMQ)
 
         /// <summary>
-        /// Check connection and Get channel data from KC
+        /// Connects to KC if required and gets the event channel details.
         /// </summary>
-        /// <param name="kcurl"></param>
-        /// <returns></returns>
+        /// <param name="kcurl">Remote manager URL.</param>
+        /// <returns>Event channel type and its configuration data, or null if KC is not connected.</returns>
         private Tuple<string, string> GetKCConnectionInfo(string kcurl)
         {
             ConnectionStatus kcstatus;
@@ -192,10 +192,10 @@ namespace BeeSys.Wasp3d.Utilities
         }//end (GetKCConnectionInfo)
       
         /// <summary>
-        /// Event handle to receive data from RabbitMQ
+        /// Handles a message received from RabbitMQ.
         /// </summary>
-        /// <param name="subject"></param>
-        /// <param name="body"></param>
+        /// <param name="subject">Message subject.</param>
+        /// <param name="body">Message body (XML).</param>
         private void MQMessageReceived(string subject, string body)
         {
             try
@@ -207,6 +207,12 @@ namespace BeeSys.Wasp3d.Utilities
                 WriteLog(ex);
             }//end (catch)
         }//end (MQMessageReceived)
+
+        /// <summary>
+        /// Processes a message only if it is a playlist instance update from the connected KC for the current playlist.
+        /// </summary>
+        /// <param name="sMessageBody">Message body (XML).</param>
+        /// <param name="sMessageSubject">Subject in the form machine:type:playlistid_version.</param>
         private void UpdateMessageReceived(string sMessageBody, string sMessageSubject)
         {
             string[] sArrMessageSubject = null;
@@ -260,9 +266,9 @@ namespace BeeSys.Wasp3d.Utilities
         }//end of UpdateMessageReceived
 
         /// <summary>
-        /// parse the received message in MSMQ/RabbitMQ and do the changes according to that.
+        /// Parses a KC response message and applies the add or delete action to the tree.
         /// </summary>
-        /// <param name="messagebody"></param>
+        /// <param name="messagebody">Message body (XML).</param>
         private void ParseReceivedMessage(string messagebody)
         {
             XmlDocument xmlDocument = null;
@@ -310,9 +316,9 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Add instance in treelist
+        /// Reads an added instance from the response XML and shows it in the tree.
         /// </summary>
-        /// <param name="xml"></param>
+        /// <param name="xml">Response XML of the addinstance action.</param>
         private void AddInstance(XmlDocument xml)
         {
             try
@@ -352,9 +358,9 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Add instance node in treelist
+        /// Adds an instance node under the playlist root or under its parent group.
         /// </summary>
-        /// <param name="data"></param>
+        /// <param name="data">Instance to add.</param>
         private void AddInstanceInTree(PlaylistData data)
         {
             try
@@ -381,9 +387,9 @@ namespace BeeSys.Wasp3d.Utilities
 
 
         /// <summary>
-        /// Add group in treelist
+        /// Reads an added group from the response XML and adds it under the playlist root.
         /// </summary>
-        /// <param name="xml"></param>
+        /// <param name="xml">Response XML of the addgroup action.</param>
         private void AddGroup(XmlDocument xml)
         {
             try
@@ -421,9 +427,9 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Remove instance or group on response
+        /// Removes the deleted instance or group from the tree.
         /// </summary>
-        /// <param name="xml"></param>
+        /// <param name="xml">Response XML of the deleteinstances or deletegroup action.</param>
         private void DeleteInstanceorgroup(XmlDocument xml)
         {
             try
@@ -457,10 +463,10 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Get slug of instance from CDATA
+        /// Gets the slug text from the CDATA section of a slug node.
         /// </summary>
-        /// <param name="slugnode"></param>
-        /// <returns></returns>
+        /// <param name="slugnode">Slug XML node.</param>
+        /// <returns>Slug text, or an empty string if it is not found.</returns>
         private string GetSlug(XmlNode slugnode)
         {
             string slug = string.Empty;
@@ -482,7 +488,9 @@ namespace BeeSys.Wasp3d.Utilities
 
 
 
-        //Initialize template pool and KC helper
+        /// <summary>
+        /// Loads the data entry control (template pool) and gets the program and playlist instance helpers from KC.
+        /// </summary>
         private void InitDataEntry()
         {
             try
@@ -523,7 +531,10 @@ namespace BeeSys.Wasp3d.Utilities
             }
         }
 
-        //Handle Exception
+        /// <summary>
+        /// Placeholder for exception logging. Nothing is written at present.
+        /// </summary>
+        /// <param name="ex">Exception to log.</param>
         void WriteLog(Exception ex)
         {
 
@@ -531,11 +542,11 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Raised when user post the instance data
+        /// Adds an instance posted from the data entry control to the instance list.
         /// </summary>
-        /// <param name="sInstanceID"></param>
-        /// <param name="sInstanceSlug"></param>
-        /// <param name="sTemplatename"></param>
+        /// <param name="sInstanceID">Instance ID.</param>
+        /// <param name="sInstanceSlug">Instance slug.</param>
+        /// <param name="sTemplatename">Template name.</param>
         private void OnDataInstancePost(string sInstanceID, string sInstanceSlug, string sTemplatename)
         {
             try
@@ -562,10 +573,10 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// this event is used to create new playlist 
+        /// Creates a new playlist with the entered slug, if one does not already exist.
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">Event source.</param>
+        /// <param name="e">Event data.</param>
         private void btnPlaylist_Click(object sender, EventArgs e)
         {
             try
@@ -630,10 +641,10 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// this method is used to create the group
+        /// Adds a group with the entered slug to the current playlist.
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">Event source.</param>
+        /// <param name="e">Event data.</param>
         private void btnAddGroup_Click(object sender, EventArgs e)
         {
             try
@@ -686,11 +697,12 @@ namespace BeeSys.Wasp3d.Utilities
 
             }
         }
+
         /// <summary>
-        /// Validate draged data 
+        /// Allows the drop only when the dragged data is a playlist item.
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">Event source.</param>
+        /// <param name="e">Event data.</param>
         private void TreePlaylist_DragEnter(object sender, DragEventArgs e)
         {
             try
@@ -711,10 +723,10 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Add Instance in playlist
+        /// Adds the dragged instance to the playlist. The target is the selected tree node.
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">Event source.</param>
+        /// <param name="e">Event data.</param>
         private void TreePlaylist_DragDrop(object sender, DragEventArgs e)
         {
             try
@@ -754,20 +766,6 @@ namespace BeeSys.Wasp3d.Utilities
 
                             }
 
-
-                            ////Helper call to get Playlist xml of instances and group.
-                            //string xml = _PlaylistHelper.GetInstanceInfo(_PlaylistID, objDraggedInstance.Id, false);
-                            //string nodeid = string.Empty;
-                            //if (!string.IsNullOrEmpty(xml))
-                            //{
-                            //    XmlDocument instancexml = new XmlDocument();
-                            //    instancexml.LoadXml(xml);
-
-                            //    XmlNode xmlNode = instancexml.SelectSingleNode("dgn/action/node/instance_mst/nodeid");
-                            //    if (xmlNode != null)
-                            //        nodeid = xmlNode.InnerText;
-                            //}
-
                         }
                     }
                 }
@@ -780,10 +778,10 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// This event is used to drag drop posted data to create the playlist instance
+        /// Starts a drag operation for the selected instance when the left button is held.
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">Event source.</param>
+        /// <param name="e">Event data.</param>
         private void lstBoxInstances_MouseMove(object sender, MouseEventArgs e)
         {
             try
@@ -806,9 +804,9 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Handle Drag Drop
+        /// Performs the drag and drop of an instance from the instance list.
         /// </summary>
-        /// <param name="data"></param>
+        /// <param name="data">Instance being dragged.</param>
         public void DoDragDropInstance(object data)
         {
             try
@@ -824,10 +822,10 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Used to delete the Instance/Group
+        /// Removes the selected instance or group from the playlist when Delete is pressed.
         /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
+        /// <param name="sender">Event source.</param>
+        /// <param name="e">Event data.</param>
         private void TreePlaylist_KeyDown(object sender, KeyEventArgs e)
         {
             try
@@ -863,7 +861,7 @@ namespace BeeSys.Wasp3d.Utilities
         }
 
         /// <summary>
-        /// Release resources
+        /// Releases the data entry control, the KC helpers and the message receiver.
         /// </summary>
         private void Dispose()
         {
@@ -908,14 +906,35 @@ namespace BeeSys.Wasp3d.Utilities
             }
         }
     }
+
+    /// <summary>
+    /// Data attached to a playlist tree node or an instance list entry.
+    /// </summary>
     public class PlaylistData
     {
+        /// <summary>
+        /// ID of the playlist, group or instance.
+        /// </summary>
         public string Id { get; set; }
 
+        /// <summary>
+        /// Display name.
+        /// </summary>
         public string Slug { get; set; }
 
+        /// <summary>
+        /// Item type: Playlist, Group or Instance.
+        /// </summary>
         public string Type { get; set; }
+
+        /// <summary>
+        /// Node ID of the item within the playlist.
+        /// </summary>
         public string Node { get; set; }
+
+        /// <summary>
+        /// ID of the parent playlist or parent group node.
+        /// </summary>
         public string ParentID { get; set; }
     }
 }
